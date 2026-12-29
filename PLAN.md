@@ -1,15 +1,15 @@
-# P6 · Alpha Deconvolution
+# P6 · Alpha deconvolution
 
-同一起点的多期限预测能识别哪些分段收益？改变对手反应速度的先验，会翻转交易方向吗？当前仅有数学推论，尚未模拟或实证。
+Which segment returns can we identify from forecasts at several horizons with a common origin? Can a different prior on competitors’ response speed reverse a trade?
 
-## 依据与输入
+## Model and inputs
 
-令 y = Hα + ε。α 为未来 20 个交易日逐日条件期望对数收益（小数），H 的三行分别累加前 1、5、20 日。H 秩为 3，无噪声时可识别第 1 日、第 2–5 日、第 6–20 日的分段和。第 2 日加 1 bp、第 3 日减 1 bp，三个累计值均不变。
+Let y = Hα + ε, where α contains daily conditional expected log returns for the next 20 trading days in decimal units. The three rows of H sum the first 1, 5 and 20 days. H has rank 3. Without noise, these observations identify the totals for day 1, days 2–5 and days 6–20. Adding 1 bp to day 2 and subtracting 1 bp from day 3 leaves every cumulative forecast unchanged.
 
-首轮拟接入 P5 的 `synthetic.make_paths(seed=42, n=256)`，返回真值、H、含噪预测和噪声协方差，形状依次为 (n,20)、(3,20)、(n,3)、(3,3)。后续待 P4 提供同起点多期限预测。
+Start with P5’s `synthetic.make_paths(seed=42, n=256)`. It returns the true daily means, H, noisy observations and noise covariance, with shapes (n,20), (3,20), (n,3) and (3,3). Historical work will require multi-horizon forecasts from P4 with a common origin.
 
-## 验证顺序与停止条件
+## Validation and stopping rules
 
-1. 核对区间边界、秩和条件数。无噪声时差分须精确恢复三段和。
-2. 加入相关噪声，比较差分、最小二乘和正则化的分段 RMSE、重聚合误差及扣成本净效用。若误差或净效用未改善，保留差分基准。
-3. 固定累计预测、风险与成本，切换快慢反应先验。若同样拟合却反向交易，暂停逐日择时。另在平稳滑动卷积下检验 Wiener 滤波，仅用训练段估计谱与调参。
+1. Verify interval boundaries, rank and conditioning. Differencing must recover all three segment totals exactly in the noiseless case, up to numerical precision.
+2. Add correlated noise and compare differencing, least squares and regularization using segment RMSE, reaggregation error and net utility after costs. Retain differencing as the baseline if either error or utility fails to improve.
+3. Fix the cumulative forecasts, risk and costs while switching between fast and slow response priors. Suspend daily timing if equally good fits imply opposite trades. Test Wiener filtering separately under stationary sliding convolution. Estimate spectra and tune penalties on training data only.

@@ -1,41 +1,43 @@
-# P6 · 合成分段预测首轮登记
+# P6 · Recovering segment returns from noisy forecasts
 
-2026-12-29。P5 的 make_paths 固定 seed=42，256 条独立路径。主比较为差分与固定广义 Ridge 的三段等权 MSE（bp²），配对改善区间跨零时不主张稳定改善。三段 RMSE、重聚合残差和净效用为诊断。每日均值先验标准差固定 10 bp。不调参。固定单位单资产仓位按段持有，截断在 ±1，首尾空仓，单边 0、5、10、20 bp，日风险标准差 1%，风险厌恶 10。若净效用未改善则保留差分基准。同样拟合却方向相反时拒绝逐日识别。
+**2026-12-29 · First simulation.** We used 256 independent paths from P5’s `make_paths` with seed 42. The primary comparison is the equally weighted three-segment MSE in bp² under differencing versus fixed generalized Ridge. Require a positive paired improvement interval to claim stable gains. Segment RMSE, reaggregation residuals and net utility are diagnostics.
 
-## 交接审查与复核
+Fix the prior standard deviation of each daily mean at 10 bp without tuning. Hold a fixed number of units of one asset within each segment, capped at ±1. Start and end flat. Use one-way fees of 0, 5, 10 and 20 bp, daily risk of 1% and risk aversion of 10. Retain differencing as the baseline if utility fails to improve. Reject daily identification if equally good fits imply opposite directions.
 
-将 [P5](https://github.com/mengmeng12/alpha-decay-modeling) 与本仓库并列放置，保留目录名 `alpha-decay-modeling`。在本仓库根目录使用 Python 3 和 NumPy 执行以下命令。
+## Interface and reproduction
+
+Place [P5](https://github.com/mengmeng12/alpha-decay-modeling) beside this repository under the directory name `alpha-decay-modeling`. From this repository’s root, run the following commands with Python 3 and NumPy.
 
 ```sh
 python -B -m unittest -v
 python -B recovery.py
 ```
 
-五项测试通过。P5 的逐日条件期望真值来自快慢两个 AR(1) 分量，衰减系数分别为 0.45 和 0.94。观测 y 为同一入场点起 1、5、20 交易日的累计期望对数收益加噪声，使用小数。H 的三行分别累加前 1、5、20 日，噪声协方差为 (7 bp)² HHᵀ + (3 bp)² I。估计器仅接收观测和已知噪声协方差，真值用于评估。
+Five tests passed. P5 generates daily conditional means from two AR(1) components with coefficients 0.45 and 0.94. Observations y are noisy cumulative expected log returns over 1, 5 and 20 trading days from the same entry point, in decimal units. H sums daily values over those horizons. Forecast noise covariance is (7 bp)² HHᵀ + (3 bp)² I. Estimators receive only observations and the known noise covariance. Scoring uses the true conditional means.
 
-H 秩 3，非零奇异值之比 5.32。逐日解有 17 个自由方向。令三段总收益为 s，C 为三阶下三角全一矩阵，累计预测满足 y = Cs + ε。C 条件数 4.05。无噪声时差分恢复三段和的最大绝对误差小于 1e−12 bp。
+H has rank 3 and a ratio of 5.32 between its largest and smallest nonzero singular values. The daily solution has 17 free directions. Let s contain the three segment totals. Then y = Cs + ε, where C is a 3 × 3 lower triangular matrix of ones with condition number 4.05. With no noise, differencing recovered all three totals with a maximum absolute error below 1e−12 bp.
 
-## 分段恢复
+## Segment recovery
 
-广义 Ridge 采用独立零均值先验，三段总收益方差为 (10 bp)² 分别乘 1、4、15，按噪声协方差加权拟合。下表均为 bp，重聚合列按第 1、5、20 日报告估计累计值减观测值。
+Generalized Ridge assigns independent zero-mean priors to the three totals, with variances of (10 bp)² multiplied by 1, 4 and 15 respectively. The fit weights errors by the inverse noise covariance. All entries are in bp. Reaggregation compares fitted cumulative values with observations at days 1, 5 and 20, in that order.
 
-|方法|第 1 日 RMSE|第 2–5 日 RMSE|第 6–20 日 RMSE|重聚合 RMSE|重聚合平均偏差|
+| Method | Day 1 RMSE | Days 2–5 RMSE | Days 6–20 RMSE | Reaggregation RMSE | Mean reaggregation bias |
 |---|---:|---:|---:|---|---|
-|差分|7.39|15.88|25.07|约 0 / 0 / 0|约 0 / 0 / 0|
-|最小二乘|7.39|15.88|25.07|约 0 / 0 / 0|约 0 / 0 / 0|
-|广义 Ridge|6.64|13.11|21.60|4.83 / 11.76 / 25.07|0.10 / 0.47 / 1.50|
+| Differencing |7.39|15.88|25.07|≈ 0 / 0 / 0|≈ 0 / 0 / 0|
+| Least squares |7.39|15.88|25.07|≈ 0 / 0 / 0|≈ 0 / 0 / 0|
+| Generalized Ridge |6.64|13.11|21.60|4.83 / 11.76 / 25.07|0.10 / 0.47 / 1.50|
 
-每条路径先平均三段平方误差，差分减 Ridge 的平均改善为 **84.21 bp²**，按独立路径配对的正态近似 95% 区间为 [49.45, 118.97]。差分和最小二乘都精确拟合含噪累计预测，也保留了全部观测噪声。Ridge 借助先验降低该模拟下的误差，付出的代价是偏离累计观测。
+We averaged squared error across the three segments within each path. Differencing MSE minus Ridge MSE averaged **84.21 bp²** with a paired normal-approximation 95% interval of [49.45, 118.97] across independent paths. Differencing and least squares reproduce the noisy observations exactly, retaining their noise. Ridge reduces segment error in this simulation at the cost of deviating from observed cumulative values.
 
-## 交易诊断与反例
+## Trading diagnostic and counterexample
 
-每段仓位取预测段和除以风险厌恶、日方差及段长的乘积，再按上限截断。固定仓位规则，计入开仓、调仓与清仓。下表为每条 20 日路径按单位名义计算的平均条件净效用（bp），采用对数收益线性近似，扣除方差惩罚和交易费。此处使用合成真值评价期望效用，未模拟真实成交或 P5 的完整执行模型。
+Divide each predicted segment total by the product of risk aversion, daily variance and segment length. Clip to the position limit. Keep the rule fixed and charge for entry, rebalancing and liquidation. The table reports absolute turnover and mean conditional net utility in bp per unit of notional over 20 days. Utility uses a linear log-return approximation less a variance penalty and trading fees. The calculation uses synthetic conditional means. Actual fills and P5’s full execution model remain outside this test.
 
-|方法|绝对交易量|0 bp|5 bp|10 bp|20 bp|
+| Method | Absolute turnover | 0 bp | 5 bp | 10 bp | 20 bp |
 |---|---:|---:|---:|---:|---:|
-|差分或最小二乘|1.89|11.19|1.74|−7.71|−26.61|
-|广义 Ridge|1.47|12.39|5.04|−2.31|−17.01|
+| Differencing or least squares |1.89|11.19|1.74|−7.71|−26.61|
+| Generalized Ridge |1.47|12.39|5.04|−2.31|−17.01|
 
-Ridge 使仓位更小、换手更低，10 和 20 bp 情景下两者仍均不如空仓。暂时保留两种基准。真实噪声协方差未知，下一轮需对协方差错设做压力测试。
+Ridge reduced position sizes and turnover. At 10 and 20 bp, both approaches underperformed cash. Retain both benchmarks and stress-test misspecification of the unknown real-world noise covariance next.
 
-手工构造两种反应时序，只有第 2、3 日分别为 (+6, −2) 或 (−2, +6) bp，其余日为零。累计预测均为 (0, 4, 4) bp。零费、风险对称且仅交易第 2 日时，两种先验给出相反方向。因此拒绝仅凭三个累计值做逐日择时。这个反例说明信息不足，未识别真实对手的反应速度。未使用市场数据，未进行平稳卷积下的 Wiener 实验。
+Consider two paths with returns of (+6, −2) or (−2, +6) bp on days 2 and 3 and zero elsewhere. Both produce cumulative forecasts of (0, 4, 4) bp. With zero fees, symmetric risk and trading restricted to day 2, the two priors imply opposite trades. Three cumulative observations alone cannot justify daily timing or identify a competitor’s reaction speed. This study used no market data. The stationary-convolution Wiener experiment remains pending.
