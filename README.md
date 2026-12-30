@@ -2,6 +2,10 @@
 
 Which parts of a daily return forecast can three cumulative forecasts identify?
 
+**Round two · 2026-12-30**
+
+[Strategy protocol and simulated trading comparisons](ROUND2.md) · [Research review](https://github.com/mengmeng12/alpha-research-inputs/blob/main/ROUND2_REVIEW.md)
+
 **Simulated paths · 2026-12-29**
 
 Three cumulative forecasts constrain three segment totals. Generalized Ridge reduced the error in this simulation. At a 10 bp one-way fee, both Ridge and differencing produced negative net utility.
